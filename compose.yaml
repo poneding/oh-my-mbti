@@ -1,5 +1,6 @@
 services:
   web:
+    image: ${FRONTEND_IMAGE:-oh-my-mbti-frontend:local}
     build:
       context: .
       target: web
@@ -11,6 +12,7 @@ services:
     depends_on:
       - api
   api:
+    image: ${BACKEND_IMAGE:-oh-my-mbti-backend:local}
     build:
       context: .
       target: api

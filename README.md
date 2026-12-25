@@ -4,7 +4,7 @@
 
 ## 本地启动
 
-需要 Node.js 22.12 或更新版本。测试与构建使用 Node.js 24 验证。
+需要 Node.js 22.13+（22.x）或 24+。测试与构建使用 Node.js 24 验证。
 
 ```sh
 npm ci
@@ -21,6 +21,22 @@ npm run preview
 ```
 
 也可用 `npm run verify` 一次执行测试与构建。开发服务器和静态部署之间的 IndexedDB 是按源隔离的，协议、域名或端口变化后，本地历史会留在原地址。
+
+## Make 命令
+
+需要 GNU Make、Node.js 22.13+（22.x）或 24+，以及 Go 1.25+。容器命令另需 Docker、Compose 与 Buildx。
+
+| 命令 | 作用 |
+| --- | --- |
+| `make install` | 按锁文件安装前端依赖并下载 Go 模块 |
+| `make lint` | 运行 ESLint 和 `go vet` |
+| `make test` | 运行前端与 Go 自动化测试 |
+| `make build` | 生成 `dist/` 静态站点及 `bin/` 后端程序 |
+| `make check` | 运行 lint、测试和生产构建 |
+| `make dev` | 启动本地 Vite 开发站点 |
+| `make run` | 按 `.env` 启动 Nginx、API 和 PostgreSQL |
+| `make docker-build` | 构建当前机器架构的前后端镜像，供本地试用 |
+| `make docker-push` | 构建并推送前后端多架构镜像，随后查看远端清单 |
 
 ## 产品功能
 
@@ -82,6 +98,29 @@ docker compose ps
 Compose 启动前端 Nginx、Go API 和 PostgreSQL，默认监听 `127.0.0.1:8080`。数据库只在容器网络可达，并通过命名卷持久化。要改变对外地址，应同时配置 `WEB_PORT` 和真实的 `VITE_SITE_URL`。反向代理终止 TLS 时设置 `COOKIE_SECURE=true`，且 `APP_ORIGIN` 应与实际页面源一致（省略时继承 `VITE_SITE_URL`）。
 
 若直接运行 API，使用 Go 1.25+。提供 `DATABASE_URL`（或者标准的 `PGHOST`、`PGUSER`、`PGPASSWORD`、`PGDATABASE` 等变量）、`APP_ORIGIN` 与可选的 `PORT`，然后在 `server` 中运行 `go run .`。本地前端代理使用 `DEV_API_ORIGIN` 和 `VITE_ENABLE_API=true`。在本地纯 HTTP 调试时设 `COOKIE_SECURE=false`。API 的 `TRUST_PROXY` 只适用于可信代理后方，Compose 的 Nginx 会覆盖转发 IP 字段。
+
+### 发布多架构镜像
+
+默认将 `linux/amd64` 和 `linux/arm64` 发布到以下镜像。Docker 会根据运行环境拉取匹配架构。
+
+- `registry.cn-hangzhou.aliyuncs.com/pding/oh-my-mbti-backend:latest`
+- `registry.cn-hangzhou.aliyuncs.com/pding/oh-my-mbti-frontend:latest`
+
+```sh
+docker login registry.cn-hangzhou.aliyuncs.com
+make docker-push
+# 发布指定版本。正式部署时，将 VITE_SITE_URL 设为实际公网地址。
+make docker-push TAG=1.0.0 VITE_SITE_URL=https://mbti.example.com
+```
+
+前端发布镜像默认启用同源 API，请与 Compose 中名为 `api` 的服务一起运行。独立静态部署可在构建时设置 `VITE_ENABLE_API=false`。发布变量通过环境或 Make 命令行传入，可用 `BUILDER` 选择已有 Buildx 构建器，用 `PLATFORMS` 覆盖平台列表。
+
+需要直接使用发布镜像时，在 `.env` 中设置 `FRONTEND_IMAGE`、`BACKEND_IMAGE` 和实际部署地址，再执行：
+
+```sh
+docker compose pull
+docker compose up -d --no-build
+```
 
 ### 自动化验证
 
