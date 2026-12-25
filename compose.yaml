@@ -1,0 +1,44 @@
+services:
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        VITE_SITE_URL: ${VITE_SITE_URL:-http://localhost:8080}
+        VITE_ENABLE_API: "true"
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      - api
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: mbti
+      PGDATABASE: mbti
+      PGPASSWORD: ${POSTGRES_PASSWORD:?请先在 .env 设置 POSTGRES_PASSWORD}
+      PGSSLMODE: disable
+      APP_ORIGIN: ${APP_ORIGIN:-${VITE_SITE_URL:-http://localhost:8080}}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: mbti
+      POSTGRES_DB: mbti
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请先在 .env 设置 POSTGRES_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mbti -d mbti"]
+      interval: 3s
+      timeout: 3s
+      retries: 12
+volumes:
+  database:
